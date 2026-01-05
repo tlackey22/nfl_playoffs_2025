@@ -1,0 +1,741 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>NFL Playoff Pick’em</title>
+  <style>
+    :root{
+      --bg:#0b1220;
+      --muted:#8ea0c7;
+      --text:#e9efff;
+      --shadow: 0 10px 25px rgba(0,0,0,.35);
+      --radius: 16px;
+    }
+    *{box-sizing:border-box}
+    body{
+      margin:0; font-family:system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial;
+      background: radial-gradient(1200px 700px at 50% -200px, #1f3a7a 0%, var(--bg) 55%);
+      color:var(--text);
+    }
+    header{
+      padding:28px 18px 12px;
+      max-width:1400px; margin:0 auto;
+      display:flex; align-items:flex-end; justify-content:space-between; gap:16px;
+    }
+    h1{margin:0; font-size:24px; letter-spacing:.2px}
+    .sub{color:var(--muted); font-size:13px; margin-top:6px}
+    main{max-width:1400px; margin:0 auto; padding:0 18px 50px}
+
+    /* ===== NEW LAYOUT ===== */
+    .topGrid{
+      display:grid;
+      grid-template-columns: 1.05fr .95fr; /* Pick a little wider than Leaderboard */
+      gap:16px;
+      margin-top:14px;
+      align-items:start;
+    }
+    @media (max-width: 980px){
+      .topGrid{grid-template-columns:1fr}
+    }
+    .bracketFull{
+      margin-top:16px;
+    }
+
+    .panel{
+      background: linear-gradient(180deg, rgba(255,255,255,.04), rgba(255,255,255,.02));
+      border:1px solid rgba(255,255,255,.08);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      overflow:hidden;
+    }
+    .panelHead{
+      padding:14px 14px 10px;
+      display:flex; align-items:center; justify-content:space-between;
+      background: rgba(255,255,255,.03);
+      border-bottom:1px solid rgba(255,255,255,.07);
+    }
+    .panelHead .title{font-weight:700}
+    .panelHead .count{color:var(--muted); font-size:12px}
+
+    .cols{
+      display:grid;
+      grid-template-columns: 1fr 1fr;
+      gap:14px;
+      padding:14px;
+    }
+    @media (max-width: 980px){
+      .cols{grid-template-columns:1fr}
+    }
+
+    .stack{display:flex; flex-direction:column; gap:10px}
+    .teamCard{
+      display:flex; align-items:center; gap:12px;
+      padding:10px 12px;
+      border-radius: 14px;
+      border:1px solid rgba(255,255,255,.08);
+      background: rgba(255,255,255,.03);
+      cursor:pointer;
+      transition: transform .06s ease, border-color .15s ease, background .15s ease;
+      user-select:none;
+    }
+    .teamCard:hover{
+      transform: translateY(-1px);
+      border-color: rgba(78,161,255,.45);
+      background: rgba(78,161,255,.08);
+    }
+    .seed{
+      width:28px; height:28px;
+      display:grid; place-items:center;
+      border-radius: 10px;
+      background: rgba(255,255,255,.06);
+      font-weight:800;
+    }
+    .name{font-weight:800; letter-spacing:.2px}
+    .meta{margin-left:auto; color:var(--muted); font-size:12px}
+    .teamCard.selected{
+      border-color: rgba(48,209,88,.55);
+      background: rgba(48,209,88,.10);
+    }
+    .teamCard.selected .seed{
+      background: rgba(48,209,88,.18);
+    }
+
+    .submitRow{
+      display:flex; gap:10px; flex-wrap:wrap; align-items:center;
+      padding:14px;
+      border-top:1px solid rgba(255,255,255,.07);
+      background: rgba(255,255,255,.02);
+    }
+    input{
+      background: rgba(255,255,255,.06);
+      border:1px solid rgba(255,255,255,.12);
+      border-radius: 12px;
+      padding:10px 12px;
+      color: var(--text);
+      outline:none;
+      min-width:220px;
+    }
+    input:focus{border-color: rgba(78,161,255,.6)}
+    button{
+      border:none;
+      background: linear-gradient(180deg, rgba(78,161,255,.95), rgba(78,161,255,.75));
+      color:#061023;
+      font-weight:900;
+      padding:10px 14px;
+      border-radius: 12px;
+      cursor:pointer;
+    }
+    button:disabled{ opacity:.5; cursor:not-allowed; }
+    .msg{color:var(--muted); font-size:12px; margin-left:auto}
+    .msg.ok{color:rgba(48,209,88,.9)}
+    .msg.err{color:rgba(255,69,58,.95)}
+
+    /* Leaderboard card tweaks */
+    .leaderInner{
+      padding:14px;
+    }
+    .leaderScroll{
+      max-height: 560px;
+      overflow:auto;
+      border-radius: var(--radius);
+    }
+
+    table{
+      width:100%;
+      border-collapse:separate;
+      border-spacing:0;
+      overflow:hidden;
+      border-radius: var(--radius);
+      border:1px solid rgba(255,255,255,.08);
+      background: rgba(255,255,255,.03);
+      box-shadow: var(--shadow);
+    }
+    th, td{
+      padding:10px 12px;
+      border-bottom:1px solid rgba(255,255,255,.07);
+      font-size:13px;
+      text-align:left;
+      vertical-align:top;
+    }
+    th{color:var(--muted); font-weight:800; background: rgba(255,255,255,.03)}
+    tr:last-child td{border-bottom:none}
+    .pill{
+      display:inline-block;
+      padding:3px 8px;
+      border-radius:999px;
+      background: rgba(255,255,255,.06);
+      border:1px solid rgba(255,255,255,.10);
+      margin-right:6px;
+      margin-bottom:4px;
+      font-weight:700;
+      font-size:12px;
+    }
+
+    /* hidden iframe used for form submit */
+    iframe#submitSink { display:none; width:0; height:0; border:0; }
+
+    /* ===== Bracket ===== */
+    .bracketWrap{
+      padding:14px;
+      overflow-x:auto; /* key: allow horizontal scroll if bracket is wide */
+    }
+    .bracketGrid{
+      display:grid;
+      grid-template-columns: 1fr 140px 1fr;
+      gap:18px;
+      align-items:center;
+
+      min-width: 980px; /* key: don't squish bracket; scroll instead */
+    }
+    @media (max-width: 980px){
+      .bracketGrid{
+        grid-template-columns: 1fr;
+        min-width: 0;
+      }
+    }
+    .confTitle{
+      font-weight:900;
+      letter-spacing:.6px;
+      text-transform:uppercase;
+      color: rgba(233,239,255,.85);
+      margin: 0 0 10px 2px;
+    }
+    .roundCol{
+      display:flex;
+      flex-direction:column;
+      gap:12px;
+    }
+    .roundLabel{
+      font-size:12px;
+      color: rgba(142,160,199,.95);
+      text-transform:uppercase;
+      letter-spacing:.35px;
+      margin: 6px 0 2px;
+    }
+
+    .bracketSide{
+      display:grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap:14px;
+      align-items:center;
+    }
+    @media (max-width: 980px){
+      .bracketSide{ grid-template-columns: 1fr; }
+    }
+
+    .match{
+      border-radius: 14px;
+      border:1px solid rgba(255,255,255,.10);
+      background: rgba(255,255,255,.03);
+      overflow:hidden;
+    }
+    .row{
+      display:flex;
+      justify-content:space-between;
+      gap:10px;
+      padding:10px 12px;
+      border-bottom:1px solid rgba(255,255,255,.08);
+      font-weight:800;
+    }
+    .row:last-child{ border-bottom:none; }
+    .team{
+      white-space:nowrap;
+      overflow:hidden;
+      text-overflow:ellipsis;
+    }
+    .win{
+      color: rgba(48,209,88,.95);
+    }
+    .metaSmall{
+      font-size:11px;
+      color: rgba(142,160,199,.95);
+      padding:8px 12px 10px;
+    }
+
+    .centerSB{
+      display:flex;
+      flex-direction:column;
+      align-items:center;
+      gap:10px;
+    }
+    .sbTitle{
+      font-weight:950;
+      letter-spacing:.8px;
+      text-transform:uppercase;
+      color: rgba(233,239,255,.85);
+    }
+    .sbMatch{
+      width:100%;
+      max-width:220px;
+    }
+
+    /* simple connector look (subtle) */
+    .connector{
+      position:relative;
+    }
+    .connector::after{
+      content:"";
+      position:absolute;
+      top:50%;
+      right:-14px;
+      width:14px;
+      height:2px;
+      background: rgba(255,255,255,.10);
+    }
+    .connector.left::after{
+      left:-14px;
+      right:auto;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>NFL Playoff Pick’em</h1>
+      <div class="sub">Pick <b>3 AFC</b> + <b>3 NFC</b>. Points awarded for every win equal to winning teams seed. Bye's are wins, Superbowl +3, Superbowl Champion +3. Panthers winning superbowl would be 22 total points (4 seed = 4pts x 4 wins + 3pts superbowl + 3pts superbowl champion)</div>
+    </div>
+    <div class="sub">Selections: <b id="selCount">0</b>/6</div>
+  </header>
+
+  <main>
+    <!-- TOP ROW: Pick + Leaderboard -->
+    <div class="topGrid">
+      <!-- Pick -->
+      <section class="panel">
+        <div class="panelHead">
+          <div class="title">Pick Your Teams</div>
+          <div class="count">AFC <span id="afcCount">0</span>/3 · NFC <span id="nfcCount">0</span>/3</div>
+        </div>
+
+        <div class="cols">
+          <div>
+            <div class="sub" style="margin:0 0 8px;">AFC</div>
+            <div class="stack" id="afcList"></div>
+          </div>
+          <div>
+            <div class="sub" style="margin:0 0 8px;">NFC</div>
+            <div class="stack" id="nfcList"></div>
+          </div>
+        </div>
+
+        <div class="submitRow">
+          <input id="nameInput" placeholder="Your name" maxlength="40" />
+          <button id="submitBtn" disabled>Submit Picks</button>
+          <span class="msg" id="msg"></span>
+        </div>
+      </section>
+
+      <!-- Leaderboard -->
+      <section class="panel">
+        <div class="panelHead">
+          <div class="title">Leaderboard</div>
+        </div>
+
+        <div class="leaderInner">
+          <div class="leaderScroll">
+            <table>
+              <thead>
+                <tr>
+                  <th style="width:56px;">#</th>
+                  <th>Name</th>
+                  <th>AFC Picks</th>
+                  <th>NFC Picks</th>
+                  <th style="width:110px;">Points</th>
+                </tr>
+              </thead>
+              <tbody id="lbBody">
+                <tr><td colspan="5" style="color:rgba(233,239,255,.75);">Loading…</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- BOTTOM ROW: Bracket Full Width -->
+    <section class="panel bracketFull">
+      <div class="panelHead">
+        <div class="title">Bracket</div>
+      </div>
+      <div class="bracketWrap">
+        <div id="bracketRoot" class="sub">Loading bracket…</div>
+      </div>
+    </section>
+
+    <!-- Hidden iframe + hidden form (CORS-proof submission) -->
+    <iframe id="submitSink" name="submitSink"></iframe>
+    <form id="submitForm" method="POST" target="submitSink" style="display:none;">
+      <input type="hidden" name="name" id="f_name">
+      <input type="hidden" name="afc"  id="f_afc">
+      <input type="hidden" name="nfc"  id="f_nfc">
+    </form>
+  </main>
+
+  <script>
+    // =========================
+    // CONFIG
+    // =========================
+    const APPS_SCRIPT_URL =
+      "https://script.google.com/macros/s/AKfycbwgQs-vDnpIQ2a7nep4UMICmyo7Oii3EaCai7u5gDs2TXFs9A_nCC51iBmD3sjeDfiE3Q/exec";
+
+    // Published sheet base
+    const PUBLISHED_SHEET_BASE =
+      "https://docs.google.com/spreadsheets/d/e/2PACX-1vRHO4aPObTThk5EBl0t6H6tEPqGFcg1yFjJsUVNJnJbZk-7etZ5UsakL_JjavZyBrintvwnuL0CIVcw";
+
+    // Leaderboard gid
+    const GID = "1671874706";
+    function leaderboardUrl() {
+      return `${PUBLISHED_SHEET_BASE}/pub?gid=${GID}&single=true&output=csv`;
+    }
+
+    // BracketPublic gid
+    const BRACKET_GID = "1219743386";
+    function bracketUrl() {
+      return `${PUBLISHED_SHEET_BASE}/pub?gid=${BRACKET_GID}&single=true&output=csv`;
+    }
+
+    // =========================
+    // TEAM DATA (edit later)
+    // =========================
+    const AFC = [
+      { seed: 1, name: "Broncos" },
+      { seed: 2, name: "Patriots" },
+      { seed: 3, name: "Jaguars" },
+      { seed: 4, name: "Steelers" },
+      { seed: 5, name: "Texans" },
+      { seed: 6, name: "Bills" },
+      { seed: 7, name: "Chargers" },
+    ];
+    const NFC = [
+      { seed: 1, name: "Seahawks" },
+      { seed: 2, name: "Bears" },
+      { seed: 3, name: "Eagles" },
+      { seed: 4, name: "Panthers" },
+      { seed: 5, name: "Rams" },
+      { seed: 6, name: "49ers" },
+      { seed: 7, name: "Packers" },
+    ];
+
+    // =========================
+    // UI + STATE
+    // =========================
+    const afcList = document.getElementById("afcList");
+    const nfcList = document.getElementById("nfcList");
+    const afcCountEl = document.getElementById("afcCount");
+    const nfcCountEl = document.getElementById("nfcCount");
+    const selCountEl = document.getElementById("selCount");
+    const nameInput = document.getElementById("nameInput");
+    const submitBtn = document.getElementById("submitBtn");
+    const msgEl = document.getElementById("msg");
+
+    const state = { afc: new Set(), nfc: new Set() };
+
+    function renderTeamList(container, teams, sideKey) {
+      container.innerHTML = "";
+      teams.forEach(t => {
+        const el = document.createElement("div");
+        el.className = "teamCard";
+        el.innerHTML = `
+          <div class="seed">${t.seed}</div>
+          <div class="name">${t.name}</div>
+          <div class="meta">Seed ${t.seed}</div>
+        `;
+        el.addEventListener("click", () => togglePick(sideKey, t.name, el));
+        container.appendChild(el);
+      });
+    }
+
+    function togglePick(sideKey, teamName, el) {
+      const set = state[sideKey];
+      if (set.has(teamName)) {
+        set.delete(teamName);
+        el.classList.remove("selected");
+      } else {
+        if (set.size >= 3) {
+          flashMsg(`You can only pick 3 ${sideKey.toUpperCase()} teams.`, "err");
+          return;
+        }
+        set.add(teamName);
+        el.classList.add("selected");
+      }
+      updateCounts();
+    }
+
+    function updateCounts() {
+      const a = state.afc.size;
+      const n = state.nfc.size;
+      afcCountEl.textContent = a;
+      nfcCountEl.textContent = n;
+      selCountEl.textContent = a + n;
+
+      submitBtn.disabled = !(a === 3 && n === 3 && nameInput.value.trim().length >= 2);
+    }
+
+    function flashMsg(text, type) {
+      msgEl.textContent = text;
+      msgEl.className = "msg " + (type || "");
+      if (text) setTimeout(() => { msgEl.textContent = ""; msgEl.className = "msg"; }, 3500);
+    }
+
+    nameInput.addEventListener("input", updateCounts);
+
+    // =========================
+    // SUBMIT (HTML form POST -> Apps Script)
+    // =========================
+    function submitPicks() {
+      const name = nameInput.value.trim();
+      const afcPicks = Array.from(state.afc).join(", ");
+      const nfcPicks = Array.from(state.nfc).join(", ");
+
+      if (!(state.afc.size === 3 && state.nfc.size === 3 && name.length >= 2)) {
+        flashMsg("Pick 3 AFC + 3 NFC and enter your name.", "err");
+        return;
+      }
+
+      submitBtn.disabled = true;
+      flashMsg("Submitting…", "");
+
+      const form = document.getElementById("submitForm");
+      form.action = APPS_SCRIPT_URL;
+
+      document.getElementById("f_name").value = name;
+      document.getElementById("f_afc").value  = afcPicks;
+      document.getElementById("f_nfc").value  = nfcPicks;
+
+      form.submit();
+
+      flashMsg("Submitted! (Leaderboard may take a moment.)", "ok");
+
+      // Reset UI
+      state.afc.clear();
+      state.nfc.clear();
+      nameInput.value = "";
+      document.querySelectorAll(".teamCard.selected").forEach(x => x.classList.remove("selected"));
+      updateCounts();
+
+      setTimeout(loadLeaderboard, 3500);
+    }
+
+    submitBtn.addEventListener("click", submitPicks);
+
+    // =========================
+    // LEADERBOARD (published CSV)
+    // =========================
+    const lbBody = document.getElementById("lbBody");
+
+    function pills(csv) {
+      if (!csv) return "";
+      return csv.split(",")
+        .map(s => s.trim())
+        .filter(Boolean)
+        .map(x => `<span class="pill">${escapeHtml(x)}</span>`)
+        .join("");
+    }
+
+    async function loadLeaderboard() {
+      try {
+        const res = await fetch(leaderboardUrl(), { cache: "no-store" });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const csv = await res.text();
+
+        const rows = parseCsv(csv);
+        if (rows.length <= 1) {
+          lbBody.innerHTML = `<tr><td colspan="5" style="color:rgba(233,239,255,.75);">No submissions yet.</td></tr>`;
+          return;
+        }
+
+        const data = rows.slice(1)
+          .map(r => ({
+            name: r[0] || "",
+            afc:  r[1] || "",
+            nfc:  r[2] || "",
+            pts:  Number(r[3] || 0)
+          }))
+          .filter(x => x.name.trim().length > 0);
+
+        data.sort((a,b) => (b.pts - a.pts) || a.name.localeCompare(b.name));
+
+        lbBody.innerHTML = data.map((x, i) => `
+          <tr>
+            <td>${i+1}</td>
+            <td><b>${escapeHtml(x.name)}</b></td>
+            <td>${pills(x.afc)}</td>
+            <td>${pills(x.nfc)}</td>
+            <td><b>${Number.isFinite(x.pts) ? x.pts : 0}</b></td>
+          </tr>
+        `).join("");
+      } catch (e) {
+        console.error(e);
+        lbBody.innerHTML = `<tr><td colspan="5" style="color:rgba(233,239,255,.75);">Couldn’t load leaderboard. Make sure the Leaderboard tab is published to web.</td></tr>`;
+      }
+    }
+
+    function parseCsv(text) {
+      const out = [];
+      let row = [];
+      let cur = "";
+      let inQuotes = false;
+
+      for (let i = 0; i < text.length; i++) {
+        const ch = text[i];
+        const next = text[i+1];
+
+        if (ch === '"' && inQuotes && next === '"') { cur += '"'; i++; continue; }
+        if (ch === '"') { inQuotes = !inQuotes; continue; }
+        if (ch === ',' && !inQuotes) { row.push(cur); cur = ""; continue; }
+        if ((ch === '\n' || ch === '\r') && !inQuotes) {
+          if (cur.length || row.length) { row.push(cur); out.push(row.map(s => s.trim())); row = []; cur = ""; }
+          continue;
+        }
+        cur += ch;
+      }
+      if (cur.length || row.length) { row.push(cur); out.push(row.map(s => s.trim())); }
+      return out;
+    }
+
+    function escapeHtml(s) {
+      return s.replace(/[&<>"']/g, m => ({
+        "&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#039;"
+      }[m]));
+    }
+
+    // =========================
+    // BRACKET (BracketPublic CSV)
+    // =========================
+    async function loadBracket() {
+      const root = document.getElementById("bracketRoot");
+      try {
+        const res = await fetch(bracketUrl(), { cache: "no-store" });
+        if (!res.ok) throw new Error(`Bracket HTTP ${res.status}`);
+        const csv = await res.text();
+        const rows = parseCsv(csv);
+
+        if (rows.length <= 1) {
+          root.innerHTML = "No bracket data found.";
+          return;
+        }
+
+        // Expected header: Round,Conf,Game,Home,Away,Winner
+        const data = rows.slice(1).map(r => ({
+          round: (r[0] || "").trim(),
+          conf:  (r[1] || "").trim().toUpperCase(),
+          game:  parseInt((r[2] || "").trim(), 10) || 0,
+          home:  (r[3] || "").trim(),
+          away:  (r[4] || "").trim(),
+          winner:(r[5] || "").trim(),
+        })).filter(g => g.round && g.conf && g.game);
+
+        const r1A = data.filter(g => g.round === "1" && g.conf === "AFC").sort((a,b)=>a.game-b.game);
+        const r1N = data.filter(g => g.round === "1" && g.conf === "NFC").sort((a,b)=>a.game-b.game);
+
+        const r2A = data.filter(g => g.round === "2" && g.conf === "AFC").sort((a,b)=>a.game-b.game);
+        const r2N = data.filter(g => g.round === "2" && g.conf === "NFC").sort((a,b)=>a.game-b.game);
+
+        const r3A = data.filter(g => g.round === "3" && g.conf === "AFC").sort((a,b)=>a.game-b.game);
+        const r3N = data.filter(g => g.round === "3" && g.conf === "NFC").sort((a,b)=>a.game-b.game);
+
+        const sb  = data.filter(g => g.round === "4" && g.conf === "SB").sort((a,b)=>a.game-b.game);
+
+        root.innerHTML = renderBracketGrid({ r1A, r2A, r3A, r1N, r2N, r3N, sb });
+      } catch (e) {
+        console.error(e);
+        root.innerHTML = "Couldn’t load bracket. Make sure BracketPublic is published to web.";
+      }
+    }
+
+    function renderBracketGrid(b) {
+      const wcLabel = "Wild Card";
+      const divLabel = "Divisional";
+      const confLabel = "Conference";
+
+      const sbGame = b.sb[0] || { home:"", away:"", winner:"" };
+
+      return `
+        <div class="bracketGrid">
+
+          <div>
+            <div class="confTitle">NFC</div>
+            <div class="bracketSide">
+              <div class="roundCol">
+                <div class="roundLabel">${wcLabel}</div>
+                ${b.r1N.map(g => matchCard(g, true)).join("")}
+              </div>
+              <div class="roundCol">
+                <div class="roundLabel">${divLabel}</div>
+                ${b.r2N.map(g => matchCard(g, true, "left")).join("")}
+              </div>
+              <div class="roundCol">
+                <div class="roundLabel">${confLabel}</div>
+                ${b.r3N.map(g => matchCard(g, true, "left")).join("")}
+              </div>
+            </div>
+          </div>
+
+          <div class="centerSB">
+            <div class="sbTitle">Super Bowl</div>
+            <div class="sbMatch">
+              ${matchCard(sbGame, false)}
+            </div>
+          </div>
+
+          <div>
+            <div class="confTitle" style="text-align:right;">AFC</div>
+            <div class="bracketSide">
+              <div class="roundCol">
+                <div class="roundLabel">${confLabel}</div>
+                ${b.r3A.map(g => matchCard(g, true)).join("")}
+              </div>
+              <div class="roundCol">
+                <div class="roundLabel">${divLabel}</div>
+                ${b.r2A.map(g => matchCard(g, true)).join("")}
+              </div>
+              <div class="roundCol">
+                <div class="roundLabel">${wcLabel}</div>
+                ${b.r1A.map(g => matchCard(g, true)).join("")}
+              </div>
+            </div>
+          </div>
+
+        </div>
+      `;
+    }
+
+    function matchCard(g, showMeta, connectorSide) {
+      const homeRaw = (g.home || "").trim();
+      const awayRaw = (g.away || "").trim();
+      const winRaw  = (g.winner || "").trim();
+
+      // If BOTH empty, show TBD
+      const home = homeRaw ? escapeHtml(homeRaw) : "<span style='opacity:.55'>TBD</span>";
+      const away = awayRaw ? escapeHtml(awayRaw) : "<span style='opacity:.55'>TBD</span>";
+
+      const homeIsWin = !!(winRaw && homeRaw && winRaw.toLowerCase() === homeRaw.toLowerCase());
+      const awayIsWin = !!(winRaw && awayRaw && winRaw.toLowerCase() === awayRaw.toLowerCase());
+
+      const connectorClass = connectorSide === "left" ? "connector left" : (connectorSide ? "connector" : "");
+
+      return `
+        <div class="${connectorClass}">
+          <div class="match">
+            <div class="row">
+              <div class="team ${homeIsWin ? "win" : ""}">${homeIsWin ? "<b>"+home+"</b>" : home}</div>
+            </div>
+            <div class="row">
+              <div class="team ${awayIsWin ? "win" : ""}">${awayIsWin ? "<b>"+away+"</b>" : away}</div>
+            </div>
+            ${showMeta ? `<div class="metaSmall">${winRaw ? "Winner: " + escapeHtml(winRaw) : "&nbsp;"}</div>` : ""}
+          </div>
+        </div>
+      `;
+    }
+
+    // init
+    renderTeamList(afcList, AFC, "afc");
+    renderTeamList(nfcList, NFC, "nfc");
+    updateCounts();
+    loadLeaderboard();
+    loadBracket();
+  </script>
+</body>
+</html>
